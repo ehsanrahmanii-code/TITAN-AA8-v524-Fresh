@@ -101,69 +101,53 @@ jobs:
           cfg = Path("app/src/main/python/app/config.py")
           if cfg.is_file():
               t = cfg.read_text(encoding="utf-8", errors="replace")
-              t = t.replace('DATA_NAME = "TTT"', 'DATA_NAME = "AA8"')
-              t = t.replace('DATA_NAME = "AA2"', 'DATA_NAME = "AA8"')
-              t = t.replace('DATA_NAME = "AA6"', 'DATA_NAME = "AA8"')
-              t = t.replace('DATA_NAME = "AA7"', 'DATA_NAME = "AA8"')
-              t = t.replace('DATA_NAME = "AAP"', 'DATA_NAME = "AA8"')
-              t = t.replace('DATA_NAME = "AAO"', 'DATA_NAME = "AA8"')
-              t = t.replace('DATA_NAME = "AA1"', 'DATA_NAME = "AA8"')
-              t = t.replace('DATA_NAME = "AA4"', 'DATA_NAME = "AA8"')
-              t = t.replace('DATA_NAME = "AA5"', 'DATA_NAME = "AA8"')
-              t = t.replace("DATA_NAME = 'TTT'", "DATA_NAME = 'AA8'")
-              t = t.replace("DATA_NAME = 'AA2'", "DATA_NAME = 'AA8'")
-              t = t.replace("DATA_NAME = 'AA6'", "DATA_NAME = 'AA8'")
-              t = t.replace("DATA_NAME = 'AA7'", "DATA_NAME = 'AA8'")
-              # 5.2.4 AA8 ROOT-ONLY locks
-              t = re.sub(
-                  r'raise RuntimeError\(f?["\']کل پروژه باید مستقیماً داخل[^"\']+["\'][^)]*\)',
-                  'pass  # disabled root path lock',
-                  t,
+              # NUCLEAR: AA8 ROOT-ONLY requires package under /AA8 — Chaquopy cannot do that.
+              # Replace entire path block so import never raises; data via TITAN_DATA.
+              pat = r'ROOT = Path\(__file__\)\.resolve\(\)\.parent\.parent\nDATA_NAME = "AA8".*?SECRET_DIR = DATA_DIR / "secret"'
+              rep = (
+                  "ROOT = Path(__file__).resolve().parent.parent\n"
+                  'DATA_NAME = "AA8"\n'
+                  '_ANDROID_SHARED = Path("/storage/emulated/0")\n'
+                  '_ANDROID_SD = Path("/sdcard")\n'
+                  '_IS_ANDROID = sys.platform.startswith("android") or bool(os.getenv("ANDROID_ROOT"))\n'
+                  "# Chaquopy: code is not under /AA8 — data folder is separate via TITAN_DATA\n"
+                  'DATA_DIR = Path(os.environ.get("TITAN_DATA") or "/storage/emulated/0/AA8").resolve()\n'
+                  'SECRET_DIR = DATA_DIR / "secret"'
               )
-              t = re.sub(
-                  r'if DATA_DIR\.is_symlink\(\) or DATA_DIR\.name != ["\']AA8["\']:\n\s+raise RuntimeError\([^\n]+\)\n',
-                  'if False:\n    raise RuntimeError("disabled")\n',
-                  t,
-              )
-              t = re.sub(
-                  r'if _DATA_PATH\.is_symlink\(\):\n\s+raise RuntimeError\([^\n]+\)\n',
-                  'if False and _DATA_PATH.is_symlink():\n    raise RuntimeError("disabled")\n',
-                  t,
-              )
-              t = re.sub(
-                  r'if DATA_DIR\.parent != _DATA_PARENT\.resolve\(\) or DATA_DIR\.name != DATA_NAME:\n\s+raise RuntimeError\([^\n]+\)\n',
-                  'if False:\n    raise RuntimeError("disabled")\n',
-                  t,
-              )
-              t = re.sub(
-                  r'if _TTT_PATH\.is_symlink\(\):\n\s+raise RuntimeError\([^\n]+\)\n',
-                  'if False and _TTT_PATH.is_symlink():\n    raise RuntimeError("disabled")\n',
-                  t,
-              )
-              t = re.sub(
-                  r'if _AA2_PATH\.is_symlink\(\):\n\s+raise RuntimeError\([^\n]+\)\n',
-                  'if False and _AA2_PATH.is_symlink():\n    raise RuntimeError("disabled")\n',
-                  t,
-              )
-              t = re.sub(
-                  r'if _AA8_PATH\.is_symlink\(\):\n\s+raise RuntimeError\([^\n]+\)\n',
-                  'if False and _AA8_PATH.is_symlink():\n    raise RuntimeError("disabled")\n',
-                  t,
-              )
-              t = re.sub(
-                  r'^DATA_DIR\s*=\s*.+$',
-                  'DATA_DIR = Path(os.environ.get("TITAN_DATA") or "/storage/emulated/0/AA8")',
-                  t,
-                  count=1,
-                  flags=re.M,
-              )
+              t2, n = re.subn(pat, rep, t, count=1, flags=re.S)
+              if n:
+                  t = t2
+                  print(f"nuclear AA8 ROOT block replaced (n={n})")
+              else:
+                  print("WARN: nuclear pattern miss — line fallbacks")
+                  t = re.sub(
+                      r"if _IS_ANDROID:\n(?:[ \t]+.+\n)+",
+                      "if False and _IS_ANDROID:\n    pass\n",
+                      t,
+                      count=1,
+                  )
+                  t = re.sub(
+                      r'if DATA_DIR\.is_symlink\(\) or DATA_DIR\.name != ["\']AA8["\']:\n\s+raise RuntimeError\([^\n]+\)\n',
+                      'if False:\n    raise RuntimeError("disabled")\n',
+                      t,
+                  )
+                  t = re.sub(
+                      r'^DATA_DIR\s*=\s*.+$',
+                      'DATA_DIR = Path(os.environ.get("TITAN_DATA") or "/storage/emulated/0/AA8").resolve()',
+                      t,
+                      count=1,
+                      flags=re.M,
+                  )
               t = re.sub(
                   r'PORT\s*=\s*int\(os\.getenv\("TITAN_PORT",\s*"[0-9]+"\)\)',
                   'PORT = int(os.getenv("TITAN_PORT", "11291"))',
                   t,
               )
-              t = re.sub(r'PORT\s*=\s*int\(os\.environ\.get\("TITAN_PORT"\)\s*or\s*"[0-9]+"\)',
-                         'PORT = int(os.environ.get("TITAN_PORT") or "11291")', t)
+              t = re.sub(
+                  r'PORT\s*=\s*int\(os\.environ\.get\("TITAN_PORT"\)\s*or\s*"[0-9]+"\)',
+                  'PORT = int(os.environ.get("TITAN_PORT") or "11291")',
+                  t,
+              )
               for p in ("18743", "8080", "8090", "8765", "8877", "8989", "9123", "9345", "9567", "9789", "9911", "10021", "10231", "10341", "10451", "10561", "10671", "10781", "10891", "10991", "11091", "11191"):
                   t = re.sub(rf'PORT\s*=\s*{p}\b', 'PORT = 11291', t)
               if "import os" not in t:
@@ -181,7 +165,15 @@ jobs:
               cfg.write_text(t, encoding="utf-8")
               try:
                   ast.parse(t)
-                  print("patched config.py — AA8 unlock + port 11291 OK")
+                  head = "\n".join(t.splitlines()[:22])
+                  if "raise RuntimeError" in head:
+                      print("FATAL: raise still in config head")
+                      print(head)
+                      raise SystemExit(1)
+                  if "TITAN_DATA" not in head:
+                      print("FATAL: TITAN_DATA missing from DATA_DIR")
+                      raise SystemExit(1)
+                  print("patched config.py — AA8 nuclear unlock + port 11291 OK")
               except SyntaxError as e:
                   print("FATAL: config.py still has syntax error:", e)
                   raise SystemExit(1)
@@ -264,7 +256,6 @@ jobs:
           install_pkg "ndk;26.1.10909125"
 
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          ls -la "$ANDROID_HOME" || true
 
       - name: Create NEW AA8 launcher icons (teal root node)
         run: |
@@ -353,15 +344,13 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.2.4-aa8
-          name: Titan 5.2.4 AA8 FULL APK
+          tag_name: v5.2.4-aa8-fix1
+          name: Titan 5.2.4 AA8 FULL APK (ROOT-lock fixed)
           body: |
-            TITAN 5.2.4 AA8 — APK کامل (Fresh build)
-            - داده فقط در Internal Storage/**AA8**
-            - پورت **11291**
-            - runner: ubuntu-latest
-            - آیکون گره فیروزه‌ای + Chaquopy + Flask
-            لاگ: /storage/emulated/0/AA8/titan_boot.log
+            FIX: AA8 ROOT-ONLY path lock removed for Chaquopy.
+            - داده فقط در /storage/emulated/0/AA8
+            - پورت 11291
+            - دیگر ERR_CONNECTION_REFUSED به‌خاطر RuntimeError در config ندارد
           files: dist/Titan-5.2.4-AA8-FULL.apk
           make_latest: true
         env:
